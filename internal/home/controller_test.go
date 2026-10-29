@@ -187,3 +187,68 @@ func TestStateQuestionCannotPlanPhysicalActions(t *testing.T) {
 		t.Fatalf("answer=%q err=%v actions=%d", answer, err, f.actions)
 	}
 }
+
+func TestTVVolumeUsesScriptsWithoutMediaPlayer(t *testing.T) {
+	for _, tc := range []struct{ text, entity string }{
+		{"Поменяй звук телевизора", "script.tv_down"},
+		{"Прибавь громкость телевизора", "script.tv_up"},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			actions := 0
+			tools := toolFunc(func(_ context.Context, name string, args map[string]any) (jsontext.Value, error) {
+				var v any = map[string]any{"success": true}
+				switch name {
+				case "ha_get_skill_guide":
+					v = map[string]any{"success": true, "content": "fixture"}
+				case "ha_search":
+					if args["domain_filter"] != "script" {
+						t.Fatalf("domain=%v want script", args["domain_filter"])
+					}
+					v = map[string]any{"entities": []Entity{
+						{ID: "script.tv_down", Name: "Телевизор — громкость минус (IR)", State: "off"},
+						{ID: "script.tv_up", Name: "Телевизор — громкость плюс (IR)", State: "off"},
+					}, "has_more": false}
+				case "ha_get_entity_exposure":
+					v = map[string]any{"exposed_to": map[string]any{"conversation": true}}
+				case "ha_call_service":
+					actions++
+					if args["domain"] != "script" || args["service"] != "turn_on" || args["entity_id"] != tc.entity || args["wait"] != true {
+						t.Fatalf("unexpected call: %v", args)
+					}
+				case "ha_get_state":
+					v = map[string]any{"data": map[string]any{"state": "off"}}
+				default:
+					t.Fatalf("unexpected tool %s", name)
+				}
+				b, _ := json.Marshal(v)
+				return b, nil
+			})
+			c := Controller{Tools: tools, Planner: plannerFunc(func(_ context.Context, m []llm.Message, structured bool) (string, error) {
+				if !structured {
+					t.Fatal("volume command used the state-answer prompt")
+				}
+				if !strings.Contains(m[0].Content, "script.turn_on") {
+					t.Fatalf("services=%q", m[0].Content)
+				}
+				if !strings.Contains(m[1].Content, "script.tv_down") || strings.Contains(m[1].Content, "media_player.") {
+					t.Fatalf("inventory=%q", m[1].Content)
+				}
+				b, _ := json.Marshal(Plan{Actions: []Action{{Domain: "script", Service: "turn_on", EntityID: tc.entity}}})
+				return string(b), nil
+			})}
+			answer, err := c.Handle(t.Context(), tc.text)
+			if err != nil || actions != 1 || !strings.HasPrefix(answer, "Команда отправлена") {
+				t.Fatalf("answer=%q error=%v actions=%d", answer, err, actions)
+			}
+		})
+	}
+}
+
+func TestTVVolumeDomainsExcludeMediaPlayer(t *testing.T) {
+	if got := controlDomains("Увеличь громкость телевизора"); !slices.Equal(got, []string{"script"}) {
+		t.Fatalf("domains=%v", got)
+	}
+	if got := controlDomains("Выключи телевизор"); !slices.Equal(got, []string{"media_player"}) {
+		t.Fatalf("domains=%v", got)
+	}
+}
