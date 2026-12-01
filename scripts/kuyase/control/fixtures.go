@@ -155,8 +155,8 @@ func (f *fixture) home(w http.ResponseWriter, r *http.Request) {
 		case "ha_search":
 			f.counts.HomeReads++
 			value = map[string]any{"entities": []any{map[string]any{"entity_id": "light.office", "friendly_name": "Свет в кабинете", "state": f.light, "area": "Кабинет"}}, "has_more": false}
-		case "ha_get_entity_exposure":
-			value = map[string]any{"success": true, "exposed_to": map[string]bool{"conversation": true}}
+		case "ha_get_entity":
+			value = map[string]any{"success": true, "entity_id": rpc.Params.Arguments["entity_id"], "entity_entry": map[string]any{"options": map[string]any{"conversation": map[string]bool{"should_expose": true}}}}
 		case "ha_call_service":
 			if rpc.Params.Arguments["entity_id"] != "light.office" || rpc.Params.Arguments["domain"] != "light" || rpc.Params.Arguments["service"] != "turn_on" {
 				f.fail(w, "wrong home service target")

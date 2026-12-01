@@ -48,8 +48,8 @@ func TestQueryHomeConfirmationKeepsDialogContext(t *testing.T) {
 						}
 					}
 					value = map[string]any{"entities": entities, "has_more": false}
-				case "ha_get_entity_exposure":
-					value = map[string]any{"exposed_to": map[string]any{"conversation": true}}
+				case "ha_get_entity":
+					value = map[string]any{"entity_id": args["entity_id"], "entity_entry": map[string]any{"options": map[string]any{"conversation": map[string]bool{"should_expose": true}}}}
 				case "ha_call_service":
 					if confirmation == "нет" || args["entity_id"] != "light.office" || args["service"] != "turn_on" {
 						t.Errorf("unexpected physical action: %+v", args)

@@ -54,8 +54,8 @@ func TestLightModeVoiceCommands(t *testing.T) {
 					t.Fatalf("unexpected HA target: %s %+v", name, args)
 				}
 				switch name {
-				case "ha_get_entity_exposure":
-					return json.Marshal(map[string]any{"exposed_to": map[string]bool{"conversation": !tc.hidden}})
+				case "ha_get_entity":
+					return json.Marshal(assistEntity(args["entity_id"], !tc.hidden))
 				case "ha_get_state":
 					return json.Marshal(map[string]any{"data": map[string]any{"state": state, "attributes": map[string][]string{"options": {"Вечер", "Чтение", "Ночник", "Северное сияние", "Лава-лампа"}}}})
 				case "ha_call_service":

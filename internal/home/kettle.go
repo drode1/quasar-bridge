@@ -40,7 +40,7 @@ const (
 	kettleBoil
 )
 
-var kettlePhrase = regexp.MustCompile(`^(?:алиса[\s,:]+)?(?:пожалуйста[\s,:]+)?(выключи(?:ть)?|отключи(?:ть)?|останови(?:ть)?|стоп|вскипяти(?:ть)?|закипяти|нагрей|нагреть|поставь|поставить|установи(?:ть)?)\s+ча(?:й)?ник(?:\s+(.*))?$`)
+var kettlePhrase = regexp.MustCompile(`^(?:алиса[\s,:]+)?(?:пожалуйста[\s,:]+)?(выключи(?:ть)?|отключи(?:ть)?|останови(?:ть)?|стоп|вскипяти(?:ть)?|закипяти|нагрей|нагреть|включи(?:ть)?|поставь|поставить|установи(?:ть)?)\s+ча(?:й)?ник(?:\s+(.*))?$`)
 var kettleDegrees = regexp.MustCompile(`(?:\s*°(?:\s*[cс])?|\s+градус(?:а|ов)?(?:\s+цельсия)?)$`)
 
 func parseKettleCommand(text string) (kettleOperation, int, bool) {
@@ -117,7 +117,7 @@ func (c *Controller) runKettle(ctx context.Context, op kettleOperation, temperat
 	case kettleBoil:
 		id, answer = c.Kettle.Boil, "Команда кипячения отправлена."
 	default:
-		return "Скажите «Выключи чайник», «Вскипяти чайник» или укажите целую температуру от 40 до 99 градусов.", nil
+		return "Уточните: вскипятить чайник или нагреть до заданной температуры от 40 до 99 градусов?", nil
 	}
 	visible, err := c.exposed(ctx, id, false)
 	if err != nil {

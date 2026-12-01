@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,8 @@ func TestKettleVoiceCommands(t *testing.T) {
 		{phrase: "Нагрей чайник до восьмидесяти пяти градусов", service: "kettle_heat", temperature: 85},
 		{phrase: "Поставь чайник на 99 °C, пожалуйста!", service: "kettle_heat", temperature: 99},
 		{phrase: "Поставь чайник на кипячение", service: "kettle_boil"},
+		{phrase: "Включи чайник"},
+		{phrase: "Включи чайник на 70 градусов", service: "kettle_heat", temperature: 70},
 		{phrase: "Вскипяти чайник", service: "kettle_boil", hidden: true},
 		{phrase: "Поставь чайник на 100 градусов"},
 		{phrase: "Поставь чайник на 70,5 градуса"},
@@ -31,14 +34,11 @@ func TestKettleVoiceCommands(t *testing.T) {
 				switch name {
 				case "ha_get_skill_guide":
 					return jsontext.Value(`{"success":true}`), nil
-				case "ha_get_entity_exposure":
+				case "ha_get_entity":
 					if args["entity_id"] != "script."+tc.service {
 						t.Fatalf("checked exposure of %v, want script.%s", args["entity_id"], tc.service)
 					}
-					if tc.hidden {
-						return jsontext.Value(`{"exposed_to":{"conversation":false}}`), nil
-					}
-					return jsontext.Value(`{"exposed_to":{"conversation":true}}`), nil
+					return json.Marshal(assistEntity(args["entity_id"], !tc.hidden))
 				case "ha_call_service":
 					calls++
 					data, _ := args["data"].(map[string]any)
@@ -60,6 +60,9 @@ func TestKettleVoiceCommands(t *testing.T) {
 			}
 			if err != nil || calls != want || strings.Contains(answer, "отправлена") != (want == 1) {
 				t.Fatalf("calls=%d want=%d answer=%q err=%v", calls, want, answer, err)
+			}
+			if tc.service == "" && !strings.Contains(answer, "Уточните") {
+				t.Fatalf("unsafe or ambiguous kettle command did not ask for clarification: %q", answer)
 			}
 		})
 	}

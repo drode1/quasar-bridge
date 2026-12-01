@@ -383,7 +383,7 @@ func controlDomains(text string) []string {
 			}
 		}
 	}
-	if strings.Contains(s, "свет") || strings.Contains(s, "ламп") || strings.Contains(s, "люстр") {
+	if strings.Contains(s, "свет") || strings.Contains(s, "ламп") || strings.Contains(s, "люстр") || strings.Contains(s, "торшер") {
 		add("light", "switch")
 	}
 	if strings.Contains(s, "розет") {
@@ -470,25 +470,38 @@ func (c *Controller) exposed(ctx context.Context, id string, cached bool) (bool,
 	if cached && ok && time.Now().Before(entry.expires) {
 		return entry.value, nil
 	}
-	raw, err := c.Tools.Call(ctx, "ha_get_entity_exposure", map[string]any{"entity_id": id})
+	raw, err := c.Tools.Call(ctx, "ha_get_entity", map[string]any{"entity_id": id})
 	if err != nil {
 		return false, err
 	}
 	var exposure struct {
+		EntityID string `json:"entity_id"`
+		Entry    *struct {
+			Options struct {
+				Conversation struct {
+					ShouldExpose bool `json:"should_expose"`
+				} `json:"conversation"`
+			} `json:"options"`
+		} `json:"entity_entry"`
 		ExposedTo struct {
 			Conversation bool `json:"conversation"`
 		} `json:"exposed_to"`
 	}
-	if json.Unmarshal(raw, &exposure) != nil {
+	if json.Unmarshal(raw, &exposure) != nil || exposure.EntityID != id {
 		return false, errors.New("invalid home exposure")
+	}
+	// HA reports exposure outside the registry entry only for unregistered entities.
+	visible := exposure.ExposedTo.Conversation
+	if exposure.Entry != nil {
+		visible = exposure.Entry.Options.Conversation.ShouldExpose
 	}
 	c.exposureMu.Lock()
 	if c.exposures == nil {
 		c.exposures = map[string]exposureEntry{}
 	}
-	c.exposures[id] = exposureEntry{value: exposure.ExposedTo.Conversation, expires: time.Now().Add(2 * time.Minute)}
+	c.exposures[id] = exposureEntry{value: visible, expires: time.Now().Add(2 * time.Minute)}
 	c.exposureMu.Unlock()
-	return exposure.ExposedTo.Conversation, nil
+	return visible, nil
 }
 
 func (c *Controller) guides(ctx context.Context) error {

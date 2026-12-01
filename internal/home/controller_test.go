@@ -56,11 +56,11 @@ func TestHomeClarificationPrefersTheNewRoom(t *testing.T) {
 				return json.Marshal(map[string]any{"entities": entities, "has_more": false})
 			}
 			return json.Marshal(map[string]any{"entities": []Entity{}, "has_more": false})
-		case "ha_get_entity_exposure":
+		case "ha_get_entity":
 			if args["entity_id"] != "light.bedroom" {
 				t.Error("previous room captured a new explicit room", args)
 			}
-			return json.Marshal(map[string]any{"exposed_to": map[string]any{"conversation": true}})
+			return json.Marshal(assistEntity(args["entity_id"], true))
 		default:
 			t.Fatalf("read-only followup called %q", name)
 			return nil, nil
@@ -92,8 +92,8 @@ func TestExplicitRoomsOverridePreviousRoom(t *testing.T) {
 				return json.Marshal(map[string]any{"entities": entities, "has_more": false})
 			}
 			return json.Marshal(map[string]any{"entities": []Entity{}, "has_more": false})
-		case "ha_get_entity_exposure":
-			return json.Marshal(map[string]any{"exposed_to": map[string]any{"conversation": true}})
+		case "ha_get_entity":
+			return json.Marshal(assistEntity(args["entity_id"], true))
 		default:
 			t.Fatalf("unexpected tool %q", name)
 			return nil, nil
@@ -132,8 +132,8 @@ func (f *homeFixture) Call(ctx context.Context, name string, args map[string]any
 			f.state = "on"
 		}
 		value = map[string]any{"success": true}
-	case "ha_get_entity_exposure":
-		value = map[string]any{"success": true, "exposed_to": map[string]any{"conversation": !f.notExposed}}
+	case "ha_get_entity":
+		value = assistEntity(args["entity_id"], !f.notExposed)
 	case "ha_get_state":
 		value = map[string]any{"data": map[string]any{"entity_id": "light.office", "state": f.state}}
 	default:
@@ -141,6 +141,17 @@ func (f *homeFixture) Call(ctx context.Context, name string, args map[string]any
 	}
 	data, _ := json.Marshal(value)
 	return data, nil
+}
+
+func assistEntity(id any, visible bool) map[string]any {
+	return map[string]any{
+		"success":   true,
+		"entity_id": id,
+		"entity_entry": map[string]any{
+			"entity_id": id,
+			"options":   map[string]any{"conversation": map[string]bool{"should_expose": visible}},
+		},
+	}
 }
 
 func TestHomeValidatesTargetsAndConfirmsPhysicalState(t *testing.T) {
@@ -287,8 +298,8 @@ func TestHomeRejectsDuplicateAndGroupMemberActions(t *testing.T) {
 				switch name {
 				case "ha_search":
 					v = map[string]any{"entities": []Entity{{ID: "light.office", Name: "Group", State: "off", Members: []string{"light.member"}}, {ID: "light.member", Name: "Lamp", State: "off"}}}
-				case "ha_get_entity_exposure":
-					v = map[string]any{"exposed_to": map[string]any{"conversation": true}}
+				case "ha_get_entity":
+					v = assistEntity(args["entity_id"], true)
 				case "ha_get_state":
 					m := []string{}
 					if args["entity_id"] == "light.office" {
@@ -347,8 +358,8 @@ func TestClimateStartAndTemperaturePlan(t *testing.T) {
 						{ID: id, Name: "Кондиционер", State: "off", Area: "Спальня"},
 						{ID: "climate.group", Name: "Группа", State: "off", Area: "Спальня", Members: []string{id}},
 					}})
-				case "ha_get_entity_exposure":
-					return jsontext.Value(`{"exposed_to":{"conversation":true}}`), nil
+				case "ha_get_entity":
+					return json.Marshal(assistEntity(args["entity_id"], true))
 				case "ha_call_service":
 					calls = append(calls, Action{Domain: args["domain"].(string), Service: args["service"].(string), EntityID: args["entity_id"].(string), Data: args["data"].(map[string]any)})
 					return jsontext.Value(`{"success":true}`), nil
