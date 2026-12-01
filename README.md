@@ -462,6 +462,23 @@ sh /data/opt/quasar-bridge/app/uninstall.sh
   включается в конфиге или голосом, по умолчанию доступен только локалхост.
   Команды: «Алиса, включи веб-интерфейс» и «Алиса, выключи веб-интерфейс».
 
+## Сборка для Homelab
+
+[GitHub-форк](https://github.com/drode1/quasar-bridge) сохраняет связь с
+upstream и обновляется независимо. Рабочая ветка для Homelab -
+`main` в [Forgejo](https://git.eremezov.ru/e.remezov/quasar-bridge).
+Переносите из GitHub только проверенные изменения: обновите remote
+`fork`, перенесите нужные коммиты в ветку от Forgejo `main` через
+`git cherry-pick`, проверьте их и отправьте в Forgejo `main`. Не
+настраивайте зеркалирование поверх рабочей ветки.
+
+Forgejo Actions проверяет код и публикует образ `linux/amd64` из `main`
+в `git.eremezov.ru/e.remezov/quasar-bridge`. Для публикации нужен
+секрет Actions `PAT_REGISTRY_TOKEN` с правом `write:package`. Тег
+`sha-<commit>` указывает на сборку конкретного коммита. Тег `main`
+указывает на актуальную успешную сборку. В Homelab закрепляйте `main`
+по digest, чтобы обновление тега само по себе не меняло запущенный Pod.
+
 ## Лицензия
 
 [Apache License 2.0](LICENSE). Авторские права — в [NOTICE](NOTICE),
