@@ -474,26 +474,9 @@ func (c *Controller) exposed(ctx context.Context, id string, cached bool) (bool,
 	if err != nil {
 		return false, err
 	}
-	var exposure struct {
-		EntityID string `json:"entity_id"`
-		Entry    *struct {
-			Options struct {
-				Conversation struct {
-					ShouldExpose bool `json:"should_expose"`
-				} `json:"conversation"`
-			} `json:"options"`
-		} `json:"entity_entry"`
-		ExposedTo struct {
-			Conversation bool `json:"conversation"`
-		} `json:"exposed_to"`
-	}
-	if json.Unmarshal(raw, &exposure) != nil || exposure.EntityID != id {
-		return false, errors.New("invalid home exposure")
-	}
-	// HA reports exposure outside the registry entry only for unregistered entities.
-	visible := exposure.ExposedTo.Conversation
-	if exposure.Entry != nil {
-		visible = exposure.Entry.Options.Conversation.ShouldExpose
+	visible, err := conversationExposure(raw, id)
+	if err != nil {
+		return false, err
 	}
 	c.exposureMu.Lock()
 	if c.exposures == nil {
