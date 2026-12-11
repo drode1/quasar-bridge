@@ -20,6 +20,7 @@ func newLLMClient(cfg config, apiKey string) *llm.Client {
 		MaxOutputTokens: cfg.LLMMaxOutputTokens, HostedTools: cfg.LLMHostedTools,
 		PiScript:       cfg.LLMPiScript,
 		ChatParameters: cfg.LLMChatParameters,
+		Headers:        cfg.llmHeaders,
 	}
 	if cfg.LLMAPI == "chatgpt" {
 		store := &chatgpt.Store{Path: cfg.LLMChatGPTAuthFile}

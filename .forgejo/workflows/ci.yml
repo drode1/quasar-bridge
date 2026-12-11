@@ -1,0 +1,86 @@
+name: Проверка и публикация Quasar Bridge
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: quasar-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  REGISTRY: git.eremezov.ru
+  IMAGE: git.eremezov.ru/e.remezov/quasar-bridge
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    steps:
+      - name: Install test tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test
+        run: |
+          go test -mod=readonly -race ./... -count=1 -timeout=60s
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+    steps:
+      - name: Install Docker CLI
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends docker.io git ca-certificates curl
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build and publish linux/amd64 image
+        shell: bash
+        env:
+          DOCKER_BUILDKIT: '1'
+          REGISTRY_TOKEN: ${{ secrets.PAT_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${REGISTRY_TOKEN:?Set PAT_REGISTRY_TOKEN with write:package in Forgejo Actions}"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username e.remezov --password-stdin
+          tag="sha-$FORGEJO_SHA"
+          docker build --platform linux/amd64 \
+            --build-arg TARGETOS=linux --build-arg TARGETARCH=amd64 --build-arg "VERSION=$tag" \
+            --label "org.opencontainers.image.source=$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$FORGEJO_SHA" \
+            --tag "$IMAGE:$tag" .
+          docker push "$IMAGE:$tag"
+          current=$(curl --fail --silent --show-error \
+            -H "Authorization: token $FORGEJO_TOKEN" \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/branches/main" |
+            node -pe 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).commit.id')
+          if [[ "$current" != "$FORGEJO_SHA" ]]; then
+            echo "main advanced to $current; left the main image tag unchanged"
+            exit 0
+          fi
+          docker tag "$IMAGE:$tag" "$IMAGE:main"
+          docker push "$IMAGE:main"
+          docker image inspect "$IMAGE:$tag" --format '{{range .RepoDigests}}{{println .}}{{end}}'

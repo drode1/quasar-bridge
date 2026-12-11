@@ -51,7 +51,7 @@ func TestExposureCompatibilityThroughController(t *testing.T) {
 			calls := 0
 			c := Controller{Tools: toolFunc(func(_ context.Context, name string, args map[string]any) (jsontext.Value, error) {
 				calls++
-				if name != "ha_get_entity_exposure" || args["entity_id"] != "light.test" {
+				if name != "ha_get_entity" || args["entity_id"] != "light.test" {
 					t.Fatalf("unexpected tool call: %s %v", name, args)
 				}
 				return jsontext.Value(tc.raw), nil

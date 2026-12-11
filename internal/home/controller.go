@@ -27,6 +27,8 @@ type Controller struct {
 	Tools        ToolCaller
 	Planner      Planner
 	Domains      []string
+	Kettle       *KettleScripts
+	LightModes   LightModes
 	exposureMu   sync.Mutex
 	guideMu      sync.Mutex
 	guidesLoaded bool
@@ -122,6 +124,14 @@ func (c *Controller) Handle(ctx context.Context, text string) (string, error) {
 func (c *Controller) HandleDialogue(ctx context.Context, text string, history []llm.Message) (string, error) {
 	if err := c.guides(ctx); err != nil {
 		return "", err
+	}
+	if c.Kettle != nil {
+		if op, temperature, ok := parseKettleCommand(text); ok {
+			return c.runKettle(ctx, op, temperature)
+		}
+	}
+	if selector, mode, ok := c.LightModes.command(text); ok {
+		return c.runLightMode(ctx, selector, mode)
 	}
 	inventory := Controller{Tools: c.Tools, Planner: c.Planner, Domains: c.Domains}
 	if len(inventory.Domains) == 0 {
@@ -374,7 +384,7 @@ func controlDomains(text string) []string {
 			}
 		}
 	}
-	if strings.Contains(s, "свет") || strings.Contains(s, "ламп") || strings.Contains(s, "люстр") {
+	if strings.Contains(s, "свет") || strings.Contains(s, "ламп") || strings.Contains(s, "люстр") || strings.Contains(s, "торшер") {
 		add("light", "switch")
 	}
 	if strings.Contains(s, "розет") {
@@ -480,7 +490,7 @@ func (c *Controller) exposed(ctx context.Context, id string, cached bool) (bool,
 	if cached && ok && time.Now().Before(entry.expires) {
 		return entry.value, nil
 	}
-	raw, err := c.Tools.Call(ctx, "ha_get_entity_exposure", map[string]any{"entity_id": id})
+	raw, err := c.Tools.Call(ctx, "ha_get_entity", map[string]any{"entity_id": id})
 	if err != nil {
 		return false, err
 	}

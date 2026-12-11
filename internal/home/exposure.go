@@ -9,6 +9,7 @@ import (
 // Missing permission, malformed data and mismatched entities fail closed.
 func conversationExposure(raw []byte, id string) (bool, error) {
 	var value struct {
+		EntityID  *string `json:"entity_id"`
 		ExposedTo struct {
 			Conversation *bool `json:"conversation"`
 		} `json:"exposed_to"`
@@ -30,8 +31,14 @@ func conversationExposure(raw []byte, id string) (bool, error) {
 	if value.EntityEntry == nil {
 		return false, nil
 	}
-	if value.EntityEntry.ID != id {
+	if value.EntityID != nil && *value.EntityID != id {
 		return false, errors.New("home exposure entity mismatch")
+	}
+	if value.EntityEntry.ID != "" && value.EntityEntry.ID != id {
+		return false, errors.New("home exposure entity mismatch")
+	}
+	if value.EntityEntry.ID == "" && value.EntityID == nil {
+		return false, errors.New("invalid home exposure")
 	}
 	permission := value.EntityEntry.Options.Conversation.ShouldExpose
 	return permission != nil && *permission, nil
