@@ -11,18 +11,18 @@ func TestConversationExposureCompatibility(t *testing.T) {
 		name, raw       string
 		want, wantError bool
 	}{
-		{"legacy permitted", `{"exposed_to":{"conversation":true}}`, true, false},
-		{"legacy denied", `{"exposed_to":{"conversation":false}}`, false, false},
-		{"new permitted", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":true}}}}`, true, false},
-		{"new denied", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":false}}}}`, false, false},
-		{"new missing permission", `{"entity_entry":{"entity_id":"light.test","options":{}}}`, false, false},
-		{"new null permission", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":null}}}}`, false, false},
-		{"new missing entity id", `{"entity_entry":{"options":{"conversation":{"should_expose":true}}}}`, false, true},
-		{"legacy denial takes precedence", `{"exposed_to":{"conversation":false},"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":true}}}}`, false, false},
-		{"missing entry", `{}`, false, false},
-		{"mismatched entity", `{"entity_entry":{"entity_id":"light.other","options":{"conversation":{"should_expose":true}}}}`, false, true},
+		{"unregistered permitted", `{"entity_id":"light.test","entity_entry":null,"exposed_to":{"conversation":true}}`, true, false},
+		{"unregistered denied", `{"entity_id":"light.test","entity_entry":null,"exposed_to":{"conversation":false}}`, false, false},
+		{"registered permitted", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":true}}}}`, true, false},
+		{"registered denied", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":false}}}}`, false, false},
+		{"registered missing permission", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{}}}`, false, false},
+		{"registered null permission", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":null}}}}`, false, false},
+		{"missing nested entity id", `{"entity_id":"light.test","entity_entry":{"options":{"conversation":{"should_expose":true}}}}`, false, true},
+		{"registered denial takes precedence", `{"entity_id":"light.test","exposed_to":{"conversation":true},"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":false}}}}`, false, false},
+		{"wrong unregistered entity", `{"entity_id":"light.other","entity_entry":null,"exposed_to":{"conversation":true}}`, false, true},
+		{"mismatched registry entity", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.other","options":{"conversation":{"should_expose":true}}}}`, false, true},
 		{"malformed", `{`, false, true},
-		{"wrong permission type", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":"true"}}}}`, false, true},
+		{"wrong permission type", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":"true"}}}}`, false, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,11 +40,11 @@ func TestExposureCompatibilityThroughController(t *testing.T) {
 		want      bool
 		wantError bool
 	}{
-		{"legacy", `{"exposed_to":{"conversation":true}}`, true, false},
-		{"registry entry", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":true}}}}`, true, false},
-		{"registry denied", `{"entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":false}}}}`, false, false},
-		{"registry unspecified", `{"entity_entry":{"entity_id":"light.test","options":{}}}`, false, false},
-		{"wrong entity", `{"entity_entry":{"entity_id":"light.other","options":{"conversation":{"should_expose":true}}}}`, false, true},
+		{"unregistered", `{"entity_id":"light.test","entity_entry":null,"exposed_to":{"conversation":true}}`, true, false},
+		{"registry entry", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":true}}}}`, true, false},
+		{"registry denied", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{"conversation":{"should_expose":false}}}}`, false, false},
+		{"registry unspecified", `{"entity_id":"light.test","entity_entry":{"entity_id":"light.test","options":{}}}`, false, false},
+		{"wrong entity", `{"entity_id":"light.other","entity_entry":null,"exposed_to":{"conversation":true}}`, false, true},
 		{"invalid response", `{`, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

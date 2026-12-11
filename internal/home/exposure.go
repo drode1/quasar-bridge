@@ -5,11 +5,11 @@ import (
 	"errors"
 )
 
-// Read the explicit Assist permission from either supported ha-mcp format.
+// Read the explicit Assist permission from the HA registry response.
 // Missing permission, malformed data and mismatched entities fail closed.
 func conversationExposure(raw []byte, id string) (bool, error) {
 	var value struct {
-		EntityID  *string `json:"entity_id"`
+		EntityID  string `json:"entity_id"`
 		ExposedTo struct {
 			Conversation *bool `json:"conversation"`
 		} `json:"exposed_to"`
@@ -25,20 +25,14 @@ func conversationExposure(raw []byte, id string) (bool, error) {
 	if json.Unmarshal(raw, &value) != nil {
 		return false, errors.New("invalid home exposure")
 	}
-	if value.ExposedTo.Conversation != nil {
-		return *value.ExposedTo.Conversation, nil
+	if value.EntityID != id {
+		return false, errors.New("home exposure entity mismatch")
 	}
 	if value.EntityEntry == nil {
-		return false, nil
+		return value.ExposedTo.Conversation != nil && *value.ExposedTo.Conversation, nil
 	}
-	if value.EntityID != nil && *value.EntityID != id {
+	if value.EntityEntry.ID != id {
 		return false, errors.New("home exposure entity mismatch")
-	}
-	if value.EntityEntry.ID != "" && value.EntityEntry.ID != id {
-		return false, errors.New("home exposure entity mismatch")
-	}
-	if value.EntityEntry.ID == "" && value.EntityID == nil {
-		return false, errors.New("invalid home exposure")
 	}
 	permission := value.EntityEntry.Options.Conversation.ShouldExpose
 	return permission != nil && *permission, nil

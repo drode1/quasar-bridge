@@ -431,7 +431,7 @@ func TestTVVolumeUsesScriptsWithoutMediaPlayer(t *testing.T) {
 						{ID: "script.tv_up", Name: "Телевизор — громкость плюс (IR)", State: "off"},
 					}, "has_more": false}
 				case "ha_get_entity":
-					v = map[string]any{"exposed_to": map[string]any{"conversation": true}}
+					v = map[string]any{"entity_id": args["entity_id"], "exposed_to": map[string]any{"conversation": true}}
 				case "ha_call_service":
 					actions++
 					if args["domain"] != "script" || args["service"] != "turn_on" || args["entity_id"] != tc.entity || args["wait"] != true {
