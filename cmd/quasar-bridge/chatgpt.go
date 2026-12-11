@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"quasarbridge/internal/chatgpt"
-	"quasarbridge/internal/llm"
+	"github.com/skrashevich/quasar-bridge/internal/chatgpt"
+	"github.com/skrashevich/quasar-bridge/internal/llm"
 )
 
 func newLLMClient(cfg config, apiKey string) *llm.Client {
@@ -20,6 +20,7 @@ func newLLMClient(cfg config, apiKey string) *llm.Client {
 		MaxOutputTokens: cfg.LLMMaxOutputTokens, HostedTools: cfg.LLMHostedTools,
 		PiScript:       cfg.LLMPiScript,
 		ChatParameters: cfg.LLMChatParameters,
+		Headers:        cfg.llmHeaders,
 	}
 	if cfg.LLMAPI == "chatgpt" {
 		store := &chatgpt.Store{Path: cfg.LLMChatGPTAuthFile}

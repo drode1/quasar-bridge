@@ -3,7 +3,7 @@ package assistant
 import (
 	"context"
 	"errors"
-	"quasarbridge/internal/llm"
+	"github.com/skrashevich/quasar-bridge/internal/llm"
 	"testing"
 )
 

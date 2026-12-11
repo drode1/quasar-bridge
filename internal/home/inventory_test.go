@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"quasarbridge/internal/llm"
+	"github.com/skrashevich/quasar-bridge/internal/llm"
 )
 
 type inventoryPage struct {
@@ -75,13 +75,13 @@ func TestHomeQuestionScopesAndChecksExposureAfterLargeInventory(t *testing.T) {
 			return json.Marshal(map[string]any{"success": true, "content": "fixture"})
 		case "ha_search":
 			return sensorInventoryPage(t, fixture, args)
-		case "ha_get_entity_exposure":
+		case "ha_get_entity":
 			id := args["entity_id"]
 			if id != "sensor.fixture_2401" && id != "sensor.fixture_2402" {
 				t.Errorf("unrelated room reached exposure lookup: %v", id)
 			}
 			exposureChecks.Add(1)
-			return json.Marshal(map[string]any{"exposed_to": map[string]any{"conversation": id == "sensor.fixture_2401"}})
+			return json.Marshal(assistEntity(id, id == "sensor.fixture_2401"))
 		default:
 			t.Errorf("unexpected tool, including physical action: %s", name)
 			return nil, errors.New("unexpected tool")
@@ -140,8 +140,8 @@ func TestHomeRejectsIncompleteInventoryBeforePlanning(t *testing.T) {
 						cancel()
 					}
 					return json.Marshal(page)
-				case "ha_get_entity_exposure":
-					return json.Marshal(map[string]any{"exposed_to": map[string]any{"conversation": true}})
+				case "ha_get_entity":
+					return json.Marshal(assistEntity(args["entity_id"], true))
 				case "ha_call_service":
 					actions++
 					return json.Marshal(map[string]any{"success": true})
@@ -206,8 +206,9 @@ func TestHomeAppliesEntityLimitToExposedRoomInventory(t *testing.T) {
 					return json.Marshal(map[string]any{"success": true, "content": "fixture"})
 				case "ha_search":
 					return sensorInventoryPage(t, entities, args)
-				case "ha_get_entity_exposure":
-					return json.Marshal(map[string]any{"exposed_to": map[string]any{"conversation": exposed[args["entity_id"].(string)]}})
+				case "ha_get_entity":
+					id := args["entity_id"].(string)
+					return json.Marshal(assistEntity(id, exposed[id]))
 				default:
 					t.Errorf("unexpected tool, including physical action: %s", name)
 					return nil, errors.New("unexpected tool")

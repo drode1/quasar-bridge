@@ -80,6 +80,30 @@ Quasar Bridge учит Яндекс Станцию отвечать с помо�
 
 </details>
 
+## Контейнер
+
+[GitHub Actions](https://github.com/drode1/quasar-bridge/actions/workflows/container.yml)
+публикует `ghcr.io/drode1/quasar-bridge:sha-<commit>` для `linux/amd64` и `linux/arm64`.
+Тег и digest доступны в сводке запуска. Dockerfile собирает штатный Go-бинарник.
+Подключите конфигурацию в `/config/config.json`, а каталог для журнала и других
+сохраняемых данных - в `/data`. Ключ модели передавайте через `QUASAR_LLM_API_KEY`.
+Для панели за HTTPS reverse proxy задайте `diagnostics.origin` точным внешним
+HTTPS origin и включите `diagnostics.network_access`. Сам Quasar Bridge не
+ограничивает адреса клиентов для такого origin. Ограничьте доступ на reverse proxy.
+
+Для [OpenCode Go](https://opencode.ai/docs/console/harnesses#sessions) передайте
+`QUASAR_LLM_HEADERS` как JSON-объект. Укажите постоянный идентификатор сессии
+для экземпляра Bridge и отдельный `User-Agent`:
+
+```sh
+QUASAR_LLM_HEADERS='{"x-opencode-session":"ses_quasar_bridge","User-Agent":"quasar-bridge/1.0"}'
+```
+
+Заголовки применяются к запросам модели и каталога в режимах `chat_completions`
+и `responses`. `Authorization` по-прежнему задаёт `QUASAR_LLM_API_KEY`.
+В режиме подписки `chatgpt` пользовательские заголовки не поддерживаются.
+Примените изменения переменных окружения перезапуском Bridge.
+
 ## Установка
 
 Программа ставится прямо на колонку. На самой колонке ничего дополнительно
@@ -178,6 +202,46 @@ LLM-сервера и сохранит рабочие параметры для 
 проверьте его состояние.
 
 [Подробнее о настройке и требованиях к MCP-серверу](docs/guide.md#home-assistant-mcp).
+
+### Управление чайником
+
+В `config.json` укажите три сценария Home Assistant:
+
+```json
+"home_kettle_scripts": {
+  "stop": "script.kettle_stop",
+  "heat": "script.kettle_heat",
+  "boil": "script.kettle_boil"
+}
+```
+
+Разрешите эти сценарии в Assist. `heat` принимает поле `temperature` с целым
+числом от 40 до 99 °C. Добавьте правило `routing.rules`, отправляющее команды
+«Выключи чайник», «Вскипяти чайник» и «Поставь чайник на 70 градусов» в `home`,
+и перезапустите мост. Эти команды вызывают сценарии без участия модели.
+
+### Режимы света
+
+Укажите в `home_light_modes` селекторы `input_select`, которые меняют режимы:
+
+```json
+{
+  "home_light_modes": [
+    {
+      "selector": "input_select.floor_lamp_mode",
+      "match": "торшер\\p{L}* в гостин\\p{L}*"
+    }
+  ]
+}
+```
+
+`match` - регулярное выражение для названия светильника и комнаты целиком,
+без слов «режим» и его названия. Разрешите эти селекторы в Assist и добавьте
+правило `routing.rules`, отправляющее команды режимов в `home`. Перезапустите
+мост. Quasar выбирает режим из текущего списка HA. Если светильник не определён
+однозначно, мост не меняет состояние.
+
+Пример команды: «Алиса, включи режим чтения на торшере в гостиной».
 
 ## AirPlay
 
@@ -330,6 +394,23 @@ sh /data/opt/quasar-bridge/app/uninstall.sh
   Mini 1 и Станции 2, сборки ARM64/ARMv7, локальный ASR и управление AirPlay.
 - [Диагностика AirPlay в браузере](docs/guide.md#журнал-airplay-в-браузере):
   состояние приёмника, обновляемый журнал и скачивание файла через SSH-туннель.
+
+## Сборка для Homelab
+
+[GitHub-форк](https://github.com/drode1/quasar-bridge) сохраняет связь с
+upstream и обновляется независимо. Рабочая ветка для Homelab -
+`main` в [Forgejo](https://git.eremezov.ru/e.remezov/quasar-bridge).
+Переносите из GitHub только проверенные изменения: обновите remote
+`fork`, перенесите нужные коммиты в ветку от Forgejo `main` через
+`git cherry-pick`, проверьте их и отправьте в Forgejo `main`. Не
+настраивайте зеркалирование поверх рабочей ветки.
+
+Forgejo Actions проверяет код и публикует образ `linux/amd64` из `main`
+в `git.eremezov.ru/e.remezov/quasar-bridge`. Для публикации нужен
+секрет Actions `PAT_REGISTRY_TOKEN` с правом `write:package`. Тег
+`sha-<commit>` указывает на сборку конкретного коммита. Тег `main`
+указывает на актуальную успешную сборку. В Homelab закрепляйте `main`
+по digest, чтобы обновление тега само по себе не меняло запущенный Pod.
 
 ## Лицензия
 
