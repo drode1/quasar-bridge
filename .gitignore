@@ -33,5 +33,7 @@ __pycache__/
 
 /dist/
 /scripts/web-screenshots/node_modules/
+/pi-backend/node_modules/
+*.yap
 *.jsonl
 *.jsonl.*

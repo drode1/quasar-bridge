@@ -64,6 +64,7 @@ var serviceFields = map[string][]string{
 	"fan.turn_on": {"percentage"}, "fan.turn_off": {}, "fan.set_percentage": {"percentage"},
 	"vacuum.start": {}, "vacuum.pause": {}, "vacuum.stop": {}, "vacuum.return_to_base": {},
 	"media_player.turn_off": {}, "media_player.media_pause": {}, "media_player.media_stop": {}, "media_player.volume_set": {"volume_level"},
+	"script.turn_on": {}, "script.turn_off": {},
 }
 
 func (c *Controller) Entities(ctx context.Context) ([]Entity, error) {
@@ -392,12 +393,31 @@ func controlDomains(text string) []string {
 		add("vacuum")
 	}
 	if strings.Contains(s, "телевизор") {
-		add("media_player")
+		// The IR media player has no volume_set: TV volume steps live in scripts
+		// with retry and queue. Leave media_player out so the plan has one option.
+		// shortcut: scripts are inventoried only for TV volume, extend this when
+		// another device needs a script-driven action.
+		if tvVolumeRequest(s) {
+			add("script")
+		} else {
+			add("media_player")
+		}
 	}
 	if strings.Contains(s, "температур") || strings.Contains(s, "влажност") || strings.Contains(s, "датчик") {
 		add("sensor", "binary_sensor", "climate")
 	}
 	return domains
+}
+
+// tvVolumeRequest matches TV loudness wording, including the phrasings that do
+// not use the step verbs of the routing rule ("поменяй звук", "увеличь громкость").
+func tvVolumeRequest(s string) bool {
+	for _, word := range []string{"громк", "звук", "тише", "громче", "прибав", "убав", "поменя", "увелич", "уменьш", "измени"} {
+		if strings.Contains(s, word) {
+			return true
+		}
+	}
+	return false
 }
 
 // Scope by explicit room names, retaining fixtures that are named for the room

@@ -18,6 +18,7 @@ func newLLMClient(cfg config, apiKey string) *llm.Client {
 		BaseURL: cfg.LLMBaseURL, Model: cfg.LLMModel, APIKey: apiKey,
 		API: cfg.LLMAPI, ReasoningEffort: cfg.LLMReasoningEffort,
 		MaxOutputTokens: cfg.LLMMaxOutputTokens, HostedTools: cfg.LLMHostedTools,
+		PiScript:       cfg.LLMPiScript,
 		ChatParameters: cfg.LLMChatParameters,
 	}
 	if cfg.LLMAPI == "chatgpt" {

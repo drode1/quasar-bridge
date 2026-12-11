@@ -215,6 +215,9 @@ func (e *Engine) Fallback(ctx context.Context, text string) (Resolution, error) 
 		answerer = e.Assistant
 	}
 	ctx, snapshot, ticket := e.dialogue().Start(ctx)
+	if snapshot.SessionID != "" {
+		ctx = llm.WithPiSession(ctx, snapshot.SessionID)
+	}
 	if !e.dialogue().Current(ctx, ticket) {
 		return r, context.Canceled
 	}
@@ -242,6 +245,9 @@ func (e *Engine) Fallback(ctx context.Context, text string) (Resolution, error) 
 	if err != nil {
 		r.Answer = answer
 		return r, err
+	}
+	if strings.TrimSpace(answer) == "" {
+		return r, errors.New("empty assistant answer")
 	}
 	r.setModelAnswer(answer, e.TTSMarkup)
 	if !e.dialogue().Commit(ctx, ticket, text, r.Answer, private) {
